@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🌸 The Rose Tea Room</title>
+  <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#1a0a10; font-family:'Georgia',serif; }
+    #ui {
+      position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+      z-index:9999; display:flex; gap:7px; flex-wrap:wrap; justify-content:center;
+      background:rgba(30,5,15,0.90); border:1px solid rgba(255,180,200,0.22);
+      border-radius:40px; padding:10px 20px; backdrop-filter:blur(14px);
+    }
+    .btn {
+      background:rgba(255,160,180,0.10); border:1px solid rgba(255,160,180,0.28);
+      color:#ffd0e0; padding:7px 14px; border-radius:20px; cursor:pointer;
+      font-size:11.5px; font-weight:500; transition:all 0.2s; white-space:nowrap;
+      font-family:'Georgia',serif;
+    }
+    .btn:hover { background:rgba(255,120,160,0.25); border-color:rgba(255,120,160,0.6); color:#fff0f5; }
+    .btn.on    { background:rgba(200,60,100,0.35);  border-color:rgba(255,80,140,0.75); color:#fff0f5; }
+    #hint {
+      position:fixed; top:16px; left:50%; transform:translateX(-50%);
+      z-index:9999; background:rgba(30,5,15,0.90); border:1px solid rgba(255,180,200,0.22);
+      border-radius:20px; padding:7px 18px; color:rgba(255,210,225,0.82);
+      font-size:11px; backdrop-filter:blur(8px); pointer-events:none;
+    }
+    #sign {
+      position:fixed; top:50px; left:50%; transform:translateX(-50%);
+      z-index:9999; pointer-events:none; color:#ffb8cc; font-size:20px;
+      font-weight:700; letter-spacing:3px; text-shadow:0 2px 14px rgba(200,50,80,0.7);
+      font-family:'Georgia',serif;
+    }
+  </style>
+</head>
+<body>
+<div id="hint">🖱 Drag to look · WASD to walk · Buttons below to explore</div>
+<div id="sign">🌸 THE ROSE TEA ROOM 🌸</div>
+<div id="ui">
+  <button class="btn" onclick="goEntrance()">🚪 Entrance</button>
+  <button class="btn" onclick="goRoom()">🌸 Main Room</button>
+  <button class="btn" onclick="goTable1()">☕ Table 1</button>
+  <button class="btn" onclick="goTable2()">🍵 Table 2</button>
+  <button class="btn" onclick="goTable3()">🫖 Centre Table</button>
+  <button class="btn" onclick="goShelves()">📚 Shelves</button>
+  <button class="btn" onclick="goAerial()">🌿 Overhead Flowers</button>
+  <button class="btn" id="btn-tour" onclick="toggleTour()">▶ Tour</button>
+  <button class="btn" onclick="toggleEvening()">🌙 Evening</button>
+</div>
+
+<a-scene shadow="type:pcfsoft">
+
+  <a-assets>
+    <a-mixin id="mpink"  material="color:#f2c8d2; roughness:0.92"></a-mixin>
+    <a-mixin id="mwhite" material="color:#fdf8f8; roughness:0.85"></a-mixin>
+    <a-mixin id="mgold"  material="color:#d4a840; roughness:0.35; metalness:0.70"></a-mixin>
+    <a-mixin id="mwood"  material="color:#4a3020; roughness:0.85"></a-mixin>
+    <a-mixin id="mchairback" material="color:#f9f2f6; roughness:0.85"></a-mixin>
+    <a-mixin id="msage"  material="color:#8a9858; roughness:0.80"></a-mixin>
+    <a-mixin id="mrose1" material="color:#e86880; roughness:0.80"></a-mixin>
+    <a-mixin id="mrose2" material="color:#f09898; roughness:0.80"></a-mixin>
+    <a-mixin id="mrose3" material="color:#f8c0c8; roughness:0.80"></a-mixin>
+    <a-mixin id="mleaf"  material="color:#3a8830; roughness:0.82"></a-mixin>
+  </a-assets>
+
+  <!-- LIGHTING -->
+  <a-light id="amb"   type="ambient"     color="#ffe8ee" intensity="0.72"></a-light>
+  <a-light id="fill"  type="directional" color="#fff0f5" intensity="0.55" position="2 8 4"
+           cast-shadow="true" light="shadowMapWidth:2048;shadowMapHeight:2048"></a-light>
+  <a-light id="ch1"   type="point" position=" 0   3.5  0"    color="#ffe0d0" intensity="0.90" distance="10"></a-light>
+  <a-light id="ch2"   type="point" position="-3.0 3.5 -3.0"  color="#ffd8e0" intensity="0.65" distance="7"></a-light>
+  <a-light id="ch3"   type="point" position=" 3.0 3.5 -3.0"  color="#ffd8e0" intensity="0.65" distance="7"></a-light>
+  <a-light id="shelf" type="point" position=" 0   2.2 -6.0"  color="#ffc8a0" intensity="0.50" distance="5"></a-light>
+  <a-light id="win"   type="point" position="-5.5 2.0  0.5"  color="#ffe8f8" intensity="0.40" distance="6"></a-light>
+
+  <a-sky color="#f8e8f4"></a-sky>
+
+  <!-- ══════════════════════════════
+       ROOM: 13 wide × 10 deep × 4 tall
+  ══════════════════════════════ -->
+
+  <!-- FLOOR: white with black diamond tiles -->
+  <a-plane rotation="-90 0 0" width="13" height="10" position="0 0 -2"
+           material="color:#f8f4f0; roughness:0.45"></a-plane>
+
+  <!-- Black diamond tiles — generated in a grid pattern -->
+  <!-- We'll do rows of offset diamonds across the floor -->
+  <!-- Each diamond is a box rotated 45deg on Y, scaled to fit -->
+  <!-- 7 cols × 9 rows of alternating offset -->
+  <!-- Row z=-5.5 to z=2.5 step 1, col x=-6 to 6 step 2, offset rows shift by 1 -->
+  <a-box position="-6  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-4  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-2  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 0  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 2  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 4  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 6  .005 -5.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-5  .005 -4.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-3  .005 -4.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-1  .005 -4.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 1  .005 -4.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 3  .005 -4.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 5  .005 -4.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-6  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-4  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-2  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 0  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 2  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 4  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 6  .005 -3.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-5  .005 -2.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-3  .005 -2.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-1  .005 -2.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 1  .005 -2.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 3  .005 -2.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 5  .005 -2.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-6  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-4  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-2  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 0  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 2  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 4  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 6  .005 -1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-5  .005 -0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-3  .005 -0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-1  .005 -0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 1  .005 -0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 3  .005 -0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 5  .005 -0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-6  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-4  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-2  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 0  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 2  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 4  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 6  .005  0.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <a-box position="-5  .005  1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-3  .005  1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position="-1  .005  1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 1  .005  1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 3  .005  1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+  <a-box position=" 5  .005  1.5" width=".82" height=".01" depth=".82" rotation="0 45 0" material="color:#1a0e0e;roughness:.4"></a-box>
+
+  <!-- CEILING white -->
+  <a-plane rotation="90 0 0" width="13" height="10" position="0 4.0 -2"
+           material="color:#fdf0f4; roughness:0.9"></a-plane>
+  <!-- Ceiling rose medallions -->
+  <a-cylinder position=" 0  3.99  0"   radius="0.55" height="0.04" material="color:#f8e8ec;roughness:.8"></a-cylinder>
+  <a-cylinder position="-3  3.99 -3"   radius="0.42" height="0.04" material="color:#f8e8ec;roughness:.8"></a-cylinder>
+  <a-cylinder position=" 3  3.99 -3"   radius="0.42" height="0.04" material="color:#f8e8ec;roughness:.8"></a-cylinder>
+  <a-cylinder position=" 0  3.99 -5.5" radius="0.38" height="0.04" material="color:#f8e8ec;roughness:.8"></a-cylinder>
+
+  <!-- WALLS dusty rose -->
+  <a-box position=" 0   2.0 -7.0" width="13"  height="4.0" depth="0.18" material="color:#e8b8c8;roughness:.92"></a-box>
+  <a-box position="-6.5 2.0 -2.0" width="0.18" height="4.0" depth="10"  material="color:#ead0d8;roughness:.92"></a-box>
+  <a-box position=" 6.5 2.0 -2.0" width="0.18" height="4.0" depth="10"  material="color:#ead0d8;roughness:.92"></a-box>
+  <!-- Front wall panels (entrance opening centre) -->
+  <a-box position="-3.5 2.0  3.0" width="5.5"  height="4.0" depth="0.18" material="color:#ecd4dc;roughness:.92"></a-box>
+  <a-box position=" 4.8 2.0  3.0" width="3.5"  height="4.0" depth="0.18" material="color:#ecd4dc;roughness:.92"></a-box>
+  <a-box position=" 1.5 3.45 3.0" width="3.2"  height="1.1"  depth="0.18" material="color:#ecd4dc;roughness:.92"></a-box>
+
+  <!-- Chair rail moulding -->
+  <a-box position=" 0   1.05 -6.92" width="12.8" height="0.08" depth="0.06" material="color:#f5d8e0;roughness:.7"></a-box>
+  <a-box position="-6.42 1.05 -2.0" width="0.06"  height="0.08" depth="9.8"  material="color:#f5d8e0;roughness:.7"></a-box>
+  <a-box position=" 6.42 1.05 -2.0" width="0.06"  height="0.08" depth="9.8"  material="color:#f5d8e0;roughness:.7"></a-box>
+  <!-- Crown moulding -->
+  <a-box position=" 0   3.92 -6.92" width="12.8" height="0.08" depth="0.06" material="color:#f5d8e0;roughness:.7"></a-box>
+  <a-box position="-6.42 3.92 -2.0" width="0.06"  height="0.08" depth="9.8"  material="color:#f5d8e0;roughness:.7"></a-box>
+  <a-box position=" 6.42 3.92 -2.0" width="0.06"  height="0.08" depth="9.8"  material="color:#f5d8e0;roughness:.7"></a-box>
+
+  <!-- Windows (left wall) -->
+  <a-box position="-6.42 2.1  0.8" width="0.06" height="1.5" depth="1.1" material="color:#f8e8ff;opacity:.32;transparent:true;roughness:.05"></a-box>
+  <a-box position="-6.42 2.1 -2.2" width="0.06" height="1.5" depth="1.1" material="color:#f8e8ff;opacity:.32;transparent:true;roughness:.05"></a-box>
+  <!-- Window frame -->
+  <a-box position="-6.40 2.1  0.8" width="0.04" height="1.55" depth="0.06" color="#f0d0d8"></a-box>
+  <a-box position="-6.40 2.1 -2.2" width="0.04" height="1.55" depth="0.06" color="#f0d0d8"></a-box>
+
+  <!-- ══════════════════════════════
+       CHANDELIERS (3 ornate gold)
+  ══════════════════════════════ -->
+  <!-- Main centre chandelier -->
+  <a-cylinder position="0 3.90 0" radius="0.055" height="0.50" mixin="mgold"></a-cylinder>
+  <a-sphere   position="0 3.65 0" radius="0.13"  mixin="mgold"></a-sphere>
+  <a-box position="0 3.60 0" width="1.5" height="0.04" depth="0.04" mixin="mgold"></a-box>
+  <a-box position="0 3.60 0" width="0.04" height="0.04" depth="1.5" mixin="mgold"></a-box>
+  <!-- 4 arm tips with candles + flames -->
+  <a-cylinder position="-0.75 3.57  0"    radius="0.04" height="0.14" mixin="mgold"></a-cylinder>
+  <a-cylinder position=" 0.75 3.57  0"    radius="0.04" height="0.14" mixin="mgold"></a-cylinder>
+  <a-cylinder position=" 0    3.57 -0.75" radius="0.04" height="0.14" mixin="mgold"></a-cylinder>
+  <a-cylinder position=" 0    3.57  0.75" radius="0.04" height="0.14" mixin="mgold"></a-cylinder>
+  <a-cylinder position="-0.75 3.65  0"    radius="0.020" height="0.18" material="color:#fffaee;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 0.75 3.65  0"    radius="0.020" height="0.18" material="color:#fffaee;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 0    3.65 -0.75" radius="0.020" height="0.18" material="color:#fffaee;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 0    3.65  0.75" radius="0.020" height="0.18" material="color:#fffaee;roughness:.6"></a-cylinder>
+  <a-sphere position="-0.75 3.75  0"    radius="0.028" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.2;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:400;dir:alternate;loop:true"></a-sphere>
+  <a-sphere position=" 0.75 3.75  0"    radius="0.028" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.1;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:520;dir:alternate;loop:true;delay:100"></a-sphere>
+  <a-sphere position=" 0    3.75 -0.75" radius="0.028" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.2;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.4 .8;dur:460;dir:alternate;loop:true;delay:200"></a-sphere>
+  <a-sphere position=" 0    3.75  0.75" radius="0.028" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.1;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:480;dir:alternate;loop:true;delay:300"></a-sphere>
+  <!-- hanging crystal drops -->
+  <a-cylinder position="-0.3 3.40 0" radius="0.008" height="0.30" material="color:#d8f0ff;opacity:.7;transparent:true;roughness:.05;metalness:.5"></a-cylinder>
+  <a-cylinder position=" 0.3 3.40 0" radius="0.008" height="0.30" material="color:#d8f0ff;opacity:.7;transparent:true;roughness:.05;metalness:.5"></a-cylinder>
+  <a-cylinder position="0 3.40 -0.3" radius="0.008" height="0.30" material="color:#d8f0ff;opacity:.7;transparent:true;roughness:.05;metalness:.5"></a-cylinder>
+  <a-cylinder position="0 3.40  0.3" radius="0.008" height="0.30" material="color:#d8f0ff;opacity:.7;transparent:true;roughness:.05;metalness:.5"></a-cylinder>
+  <a-sphere position="-0.3 3.25 0" radius="0.035" material="color:#d8f0ff;opacity:.8;transparent:true;roughness:.05;metalness:.6"></a-sphere>
+  <a-sphere position=" 0.3 3.25 0" radius="0.035" material="color:#d8f0ff;opacity:.8;transparent:true;roughness:.05;metalness:.6"></a-sphere>
+  <a-sphere position="0 3.25 -0.3" radius="0.035" material="color:#d8f0ff;opacity:.8;transparent:true;roughness:.05;metalness:.6"></a-sphere>
+  <a-sphere position="0 3.25  0.3" radius="0.035" material="color:#d8f0ff;opacity:.8;transparent:true;roughness:.05;metalness:.6"></a-sphere>
+
+  <!-- Left mini chandelier -->
+  <a-cylinder position="-3 3.90 -3" radius="0.04" height="0.42" mixin="mgold"></a-cylinder>
+  <a-sphere   position="-3 3.70 -3" radius="0.10" mixin="mgold"></a-sphere>
+  <a-box position="-3 3.66 -3" width="1.0" height="0.035" depth="0.035" mixin="mgold"></a-box>
+  <a-box position="-3 3.66 -3" width="0.035" height="0.035" depth="1.0" mixin="mgold"></a-box>
+  <a-sphere position="-3.50 3.73 -3"    radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:420;dir:alternate;loop:true"></a-sphere>
+  <a-sphere position="-2.50 3.73 -3"    radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:380;dir:alternate;loop:true;delay:150"></a-sphere>
+  <a-sphere position="-3    3.73 -3.50" radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:460;dir:alternate;loop:true;delay:80"></a-sphere>
+  <a-sphere position="-3    3.73 -2.50" radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:410;dir:alternate;loop:true;delay:220"></a-sphere>
+
+  <!-- Right mini chandelier -->
+  <a-cylinder position=" 3 3.90 -3" radius="0.04" height="0.42" mixin="mgold"></a-cylinder>
+  <a-sphere   position=" 3 3.70 -3" radius="0.10" mixin="mgold"></a-sphere>
+  <a-box position=" 3 3.66 -3" width="1.0" height="0.035" depth="0.035" mixin="mgold"></a-box>
+  <a-box position=" 3 3.66 -3" width="0.035" height="0.035" depth="1.0" mixin="mgold"></a-box>
+  <a-sphere position=" 3.50 3.73 -3"    radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:430;dir:alternate;loop:true;delay:60"></a-sphere>
+  <a-sphere position=" 2.50 3.73 -3"    radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:390;dir:alternate;loop:true;delay:180"></a-sphere>
+  <a-sphere position=" 3    3.73 -3.50" radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:470;dir:alternate;loop:true;delay:90"></a-sphere>
+  <a-sphere position=" 3    3.73 -2.50" radius="0.022" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:420;dir:alternate;loop:true;delay:240"></a-sphere>
+
+  <!-- Back chandelier over counter -->
+  <a-cylinder position="0 3.90 -5.5" radius="0.038" height="0.38" mixin="mgold"></a-cylinder>
+  <a-sphere   position="0 3.72 -5.5" radius="0.090" mixin="mgold"></a-sphere>
+  <a-box position="0 3.69 -5.5" width="0.85" height="0.03" depth="0.03" mixin="mgold"></a-box>
+  <a-box position="0 3.69 -5.5" width="0.03" height="0.03" depth="0.85" mixin="mgold"></a-box>
+  <a-sphere position="-0.43 3.74 -5.5"  radius="0.020" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:440;dir:alternate;loop:true"></a-sphere>
+  <a-sphere position=" 0.43 3.74 -5.5"  radius="0.020" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:400;dir:alternate;loop:true;delay:150"></a-sphere>
+  <a-sphere position=" 0    3.74 -5.93" radius="0.020" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.8 1.3 .8;dur:480;dir:alternate;loop:true;delay:80"></a-sphere>
+  <a-sphere position=" 0    3.74 -5.07" radius="0.020" material="color:#ffcc44;emissive:#ffaa00;emissiveIntensity:1.0;roughness:0" animation="property:scale;from:1 1 1;to:.9 1.2 .9;dur:420;dir:alternate;loop:true;delay:220"></a-sphere>
+
+  <!-- ══════════════════════════════
+       CEILING FLORAL CASCADE
+       Roses + leaves + hanging strands
+  ══════════════════════════════ -->
+  <!-- Dense vines along ceiling beams -->
+  <a-box position=" 0   3.85  0"    width="13"  height="0.06" depth="0.06" material="color:#445520;roughness:.9"></a-box>
+  <a-box position=" 0   3.83 -2.5"  width="13"  height="0.06" depth="0.06" material="color:#3a4e18;roughness:.9"></a-box>
+  <a-box position=" 0   3.81 -5.0"  width="13"  height="0.06" depth="0.06" material="color:#445520;roughness:.9"></a-box>
+  <a-box position="-4   3.85  0"    width="0.06" height="0.06" depth="12"   material="color:#3a4e18;roughness:.9"></a-box>
+  <a-box position=" 4   3.83  0"    width="0.06" height="0.06" depth="12"   material="color:#445520;roughness:.9"></a-box>
+  <a-box position=" 0   3.82  0"    width="0.06" height="0.06" depth="12"   material="color:#3a4e18;roughness:.9"></a-box>
+
+  <!-- Rose clusters — sprinkled densely across ceiling -->
+  <!-- Row 1 (z ~ 0) -->
+  <a-sphere position="-5   3.82  0.2" radius=".20" mixin="mrose1"></a-sphere>
+  <a-sphere position="-4.5 3.78  0.0" radius=".15" mixin="mrose2"></a-sphere>
+  <a-sphere position="-3.8 3.80  0.3" radius=".18" mixin="mrose3"></a-sphere>
+  <a-box    position="-5.2 3.74  0.1" width=".28" height=".06" depth=".13" rotation="0 35 -18" mixin="mleaf"></a-box>
+  <a-box    position="-4.2 3.72 -0.2" width=".25" height=".06" depth=".12" rotation="0 -28 16" mixin="mleaf"></a-box>
+
+  <a-sphere position="-2.0 3.82 -0.1" radius=".22" mixin="mrose1"></a-sphere>
+  <a-sphere position="-1.5 3.78  0.3" radius=".16" mixin="mrose2"></a-sphere>
+  <a-sphere position="-2.4 3.76 -0.4" radius=".17" mixin="mrose3"></a-sphere>
+  <a-box    position="-2.6 3.70  0.0" width=".26" height=".06" depth=".12" rotation="0 42 -15" mixin="mleaf"></a-box>
+  <a-box    position="-1.6 3.70  0.4" width=".24" height=".06" depth=".11" rotation="0 -32 17" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 1.0 3.82  0.2" radius=".19" mixin="mrose1"></a-sphere>
+  <a-sphere position=" 1.5 3.78 -0.2" radius=".15" mixin="mrose2"></a-sphere>
+  <a-sphere position=" 0.6 3.76  0.5" radius=".17" mixin="mrose3"></a-sphere>
+  <a-box    position=" 0.5 3.70  0.3" width=".25" height=".06" depth=".12" rotation="0 -38 -14" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 3.5 3.82  0.1" radius=".21" mixin="mrose1"></a-sphere>
+  <a-sphere position=" 4.0 3.78  0.4" radius=".16" mixin="mrose2"></a-sphere>
+  <a-sphere position=" 3.0 3.76 -0.3" radius=".18" mixin="mrose3"></a-sphere>
+  <a-box    position=" 3.8 3.70  0.2" width=".27" height=".06" depth=".13" rotation="0 28 -16" mixin="mleaf"></a-box>
+  <a-box    position=" 2.8 3.70 -0.4" width=".23" height=".06" depth=".11" rotation="0 -25 15" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 5.5 3.80  0.0" radius=".19" mixin="mrose1"></a-sphere>
+  <a-sphere position=" 5.8 3.76  0.3" radius=".14" mixin="mrose2"></a-sphere>
+  <a-box    position=" 5.4 3.70  0.1" width=".24" height=".06" depth=".12" rotation="0 50 -18" mixin="mleaf"></a-box>
+
+  <!-- Row 2 (z ~ -2.5) -->
+  <a-sphere position="-5.5 3.82 -2.3" radius=".20" mixin="mrose3"></a-sphere>
+  <a-sphere position="-5.0 3.78 -2.6" radius=".16" mixin="mrose1"></a-sphere>
+  <a-sphere position="-4.5 3.76 -2.2" radius=".18" mixin="mrose2"></a-sphere>
+  <a-box    position="-5.2 3.70 -2.4" width=".26" height=".06" depth=".12" rotation="0 35 -16" mixin="mleaf"></a-box>
+
+  <a-sphere position="-2.5 3.82 -2.4" radius=".22" mixin="mrose1"></a-sphere>
+  <a-sphere position="-2.0 3.78 -2.1" radius=".17" mixin="mrose2"></a-sphere>
+  <a-sphere position="-3.0 3.76 -2.7" radius=".16" mixin="mrose3"></a-sphere>
+  <a-box    position="-2.8 3.70 -2.5" width=".25" height=".06" depth=".12" rotation="0 -40 -15" mixin="mleaf"></a-box>
+  <a-box    position="-1.8 3.70 -2.2" width=".23" height=".06" depth=".11" rotation="0 30 16" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 0   3.82 -2.5" radius=".20" mixin="mrose2"></a-sphere>
+  <a-sphere position=" 0.5 3.78 -2.2" radius=".15" mixin="mrose1"></a-sphere>
+  <a-sphere position="-0.5 3.76 -2.8" radius=".17" mixin="mrose3"></a-sphere>
+  <a-box    position=" 0.2 3.70 -2.4" width=".24" height=".06" depth=".11" rotation="0 -28 -14" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 2.5 3.82 -2.3" radius=".21" mixin="mrose1"></a-sphere>
+  <a-sphere position=" 3.0 3.78 -2.6" radius=".16" mixin="mrose2"></a-sphere>
+  <a-sphere position=" 2.0 3.76 -2.1" radius=".18" mixin="mrose3"></a-sphere>
+  <a-box    position=" 2.8 3.70 -2.5" width=".26" height=".06" depth=".12" rotation="0 38 -16" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 5.0 3.80 -2.4" radius=".19" mixin="mrose3"></a-sphere>
+  <a-sphere position=" 5.5 3.76 -2.1" radius=".15" mixin="mrose1"></a-sphere>
+  <a-box    position=" 5.2 3.70 -2.3" width=".24" height=".06" depth=".12" rotation="0 -48 -17" mixin="mleaf"></a-box>
+
+  <!-- Row 3 (z ~ -5) -->
+  <a-sphere position="-5   3.82 -5.0" radius=".19" mixin="mrose2"></a-sphere>
+  <a-sphere position="-4.5 3.78 -5.3" radius=".15" mixin="mrose1"></a-sphere>
+  <a-box    position="-4.8 3.70 -5.1" width=".24" height=".06" depth=".12" rotation="0 32 -15" mixin="mleaf"></a-box>
+
+  <a-sphere position="-2.5 3.82 -5.2" radius=".21" mixin="mrose1"></a-sphere>
+  <a-sphere position="-2.0 3.78 -4.9" radius=".16" mixin="mrose2"></a-sphere>
+  <a-sphere position="-3.0 3.76 -5.5" radius=".17" mixin="mrose3"></a-sphere>
+  <a-box    position="-2.6 3.70 -5.1" width=".25" height=".06" depth=".12" rotation="0 -36 -14" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 0   3.82 -5.0" radius=".20" mixin="mrose3"></a-sphere>
+  <a-sphere position=" 0.5 3.78 -4.8" radius=".15" mixin="mrose1"></a-sphere>
+  <a-sphere position="-0.4 3.76 -5.4" radius=".16" mixin="mrose2"></a-sphere>
+  <a-box    position=" 0.1 3.70 -5.1" width=".23" height=".06" depth=".11" rotation="0 -26 -13" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 2.5 3.82 -5.1" radius=".20" mixin="mrose1"></a-sphere>
+  <a-sphere position=" 3.0 3.78 -4.8" radius=".16" mixin="mrose2"></a-sphere>
+  <a-box    position=" 2.8 3.70 -5.0" width=".25" height=".06" depth=".12" rotation="0 36 -15" mixin="mleaf"></a-box>
+
+  <a-sphere position=" 5   3.80 -5.0" radius=".19" mixin="mrose3"></a-sphere>
+  <a-sphere position=" 5.4 3.76 -5.3" radius=".15" mixin="mrose1"></a-sphere>
+  <a-box    position=" 5.1 3.70 -5.1" width=".23" height=".06" depth=".12" rotation="0 -46 -16" mixin="mleaf"></a-box>
+
+  <!-- Hanging rose strands dropping from ceiling -->
+  <a-cylinder position="-4.0 3.55  0.5" radius=".02" height=".65" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position="-4.0 3.22  0.5" radius=".12" mixin="mrose1"></a-sphere>
+  <a-sphere   position="-4.0 3.11  0.5" radius=".08" mixin="mrose2"></a-sphere>
+
+  <a-cylinder position=" 0   3.55  0.8" radius=".02" height=".70" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position=" 0   3.20  0.8" radius=".13" mixin="mrose2"></a-sphere>
+  <a-sphere   position=" 0   3.08  0.8" radius=".08" mixin="mrose3"></a-sphere>
+
+  <a-cylinder position=" 4.0 3.55  0.4" radius=".02" height=".60" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position=" 4.0 3.25  0.4" radius=".12" mixin="mrose3"></a-sphere>
+  <a-sphere   position=" 4.0 3.13  0.4" radius=".07" mixin="mrose1"></a-sphere>
+
+  <a-cylinder position="-3.0 3.55 -2.5" radius=".02" height=".55" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position="-3.0 3.28 -2.5" radius=".13" mixin="mrose1"></a-sphere>
+
+  <a-cylinder position=" 3.0 3.55 -2.5" radius=".02" height=".60" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position=" 3.0 3.25 -2.5" radius=".12" mixin="mrose2"></a-sphere>
+
+  <a-cylinder position=" 0   3.55 -5.0" radius=".02" height=".50" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position=" 0   3.30 -5.0" radius=".13" mixin="mrose3"></a-sphere>
+
+  <a-cylinder position="-5.0 3.55 -2.5" radius=".02" height=".65" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position="-5.0 3.22 -2.5" radius=".12" mixin="mrose1"></a-sphere>
+
+  <a-cylinder position=" 5.0 3.55 -2.5" radius=".02" height=".60" material="color:#4a5820;roughness:.9"></a-cylinder>
+  <a-sphere   position=" 5.0 3.25 -2.5" radius=".12" mixin="mrose2"></a-sphere>
+
+  <!-- Wall rose swags -->
+  <a-sphere position="-6.42 2.6  1.5" radius=".16" mixin="mrose1"></a-sphere>
+  <a-sphere position="-6.42 2.6  1.2" radius=".12" mixin="mrose2"></a-sphere>
+  <a-sphere position="-6.42 2.6  1.8" radius=".13" mixin="mrose3"></a-sphere>
+  <a-box    position="-6.42 2.58 1.5" width=".05" height=".22" depth=".06" color="#3a6820"></a-box>
+
+  <a-sphere position="-6.42 2.6 -1.5" radius=".16" mixin="mrose2"></a-sphere>
+  <a-sphere position="-6.42 2.6 -1.2" radius=".12" mixin="mrose1"></a-sphere>
+  <a-sphere position="-6.42 2.6 -1.8" radius=".13" mixin="mrose3"></a-sphere>
+  <a-box    position="-6.42 2.58 -1.5" width=".05" height=".22" depth=".06" color="#3a6820"></a-box>
+
+  <a-sphere position="-6.42 2.6 -4.5" radius=".15" mixin="mrose3"></a-sphere>
+  <a-sphere position="-6.42 2.6 -4.2" radius=".11" mixin="mrose1"></a-sphere>
+
+  <a-sphere position=" 6.42 2.6  1.5" radius=".16" mixin="mrose1"></a-sphere>
+  <a-sphere position=" 6.42 2.6  1.2" radius=".12" mixin="mrose2"></a-sphere>
+  <a-sphere position=" 6.42 2.6 -1.5" radius=".16" mixin="mrose2"></a-sphere>
+  <a-sphere position=" 6.42 2.6 -4.5" radius=".15" mixin="mrose3"></a-sphere>
+
+  <!-- ══════════════════════════════
+       SHELVING — sage green (both side walls)
+  ══════════════════════════════ -->
+  <!-- LEFT SHELF -->
+  <a-box position="-6.18 1.55 -1.8" width="0.7" height="3.1" depth="3.2" mixin="msage" shadow="cast:true"></a-box>
+  <a-box position="-5.84 0.56 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <a-box position="-5.84 1.20 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <a-box position="-5.84 1.85 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <a-box position="-5.84 2.50 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <!-- Shelf items: teacups, teapots, saucers, stacked plates -->
+  <!-- Bottom shelf -->
+  <a-cylinder position="-5.72 .66 -.5"  radius=".075" height=".16" material="color:#f8e8f0;roughness:.4"></a-cylinder>
+  <a-cylinder position="-5.72 .64 -.5"  radius=".120" height=".02" material="color:#f0dce8;roughness:.4"></a-cylinder>
+  <a-cylinder position="-5.72 .66 -1.1" radius=".075" height=".16" material="color:#fce4f0;roughness:.4"></a-cylinder>
+  <a-cylinder position="-5.72 .64 -1.1" radius=".120" height=".02" material="color:#f4d4e4;roughness:.4"></a-cylinder>
+  <a-sphere   position="-5.72 .72 -1.7" radius=".110" material="color:#d06880;roughness:.5;metalness:.1"></a-sphere>
+  <a-cylinder position="-5.72 .64 -1.7" radius=".048" height=".10" material="color:#c05870;roughness:.5"></a-cylinder>
+  <a-cylinder position="-5.72 .66 -2.3" radius=".070" height=".14" material="color:#e8c8d8;roughness:.4"></a-cylinder>
+  <a-cylinder position="-5.72 .66 -2.9" radius=".065" height=".13" material="color:#f0d8e8;roughness:.4"></a-cylinder>
+  <!-- 2nd shelf -->
+  <a-sphere   position="-5.72 1.30 -.5"  radius=".120" material="color:#e06878;roughness:.5;metalness:.1"></a-sphere>
+  <a-cylinder position="-5.72 1.23 -.5"  radius=".046" height=".09" material="color:#d05868;roughness:.5"></a-cylinder>
+  <a-cylinder position="-5.72 1.28 -1.1" radius=".075" height=".16" material="color:#faf8f8;roughness:.3"></a-cylinder>
+  <a-cylinder position="-5.72 1.26 -1.1" radius=".115" height=".02" material="color:#f0f0e8;roughness:.4"></a-cylinder>
+  <a-cylinder position="-5.72 1.28 -1.7" radius=".075" height=".16" material="color:#f0d8e8;roughness:.3"></a-cylinder>
+  <a-cylinder position="-5.72 1.28 -2.3" radius=".065" height=".14" material="color:#e8d0f0;roughness:.4"></a-cylinder>
+  <a-cylinder position="-5.72 1.28 -2.8" radius=".070" height=".15" material="color:#f8e0d8;roughness:.3"></a-cylinder>
+  <!-- 3rd shelf -->
+  <a-cylinder position="-5.72 1.93 -.5"  radius=".085" height=".18" material="color:#d8c0e0;roughness:.4"></a-cylinder>
+  <a-sphere   position="-5.72 1.96 -1.1" radius=".105" material="color:#c05070;roughness:.5"></a-sphere>
+  <a-cylinder position="-5.72 1.90 -1.1" radius=".038" height=".08" material="color:#b04060;roughness:.5"></a-cylinder>
+  <a-cylinder position="-5.72 1.93 -1.7" radius=".075" height=".16" material="color:#f8e8f0;roughness:.3"></a-cylinder>
+  <a-cylinder position="-5.72 1.93 -2.3" radius=".075" height=".16" material="color:#f0d8f0;roughness:.3"></a-cylinder>
+  <a-cylinder position="-5.72 1.93 -2.8" radius=".068" height=".14" material="color:#fce0f0;roughness:.3"></a-cylinder>
+  <!-- 4th shelf (top) -->
+  <a-sphere   position="-5.72 2.58 -.6"  radius=".115" material="color:#e87888;roughness:.5;metalness:.1"></a-sphere>
+  <a-cylinder position="-5.72 2.52 -.6"  radius=".044" height=".09" material="color:#d86878;roughness:.5"></a-cylinder>
+  <a-cylinder position="-5.72 2.58 -1.2" radius=".072" height=".15" material="color:#faf0f8;roughness:.3"></a-cylinder>
+  <a-cylinder position="-5.72 2.58 -1.8" radius=".068" height=".14" material="color:#f4e8f8;roughness:.3"></a-cylinder>
+
+  <!-- RIGHT SHELF -->
+  <a-box position=" 6.18 1.55 -1.8" width="0.7" height="3.1" depth="3.2" mixin="msage" shadow="cast:true"></a-box>
+  <a-box position=" 5.84 0.56 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <a-box position=" 5.84 1.20 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <a-box position=" 5.84 1.85 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <a-box position=" 5.84 2.50 -1.8" width="0.7" height="0.05" depth="3.15" material="color:#7a8848;roughness:.75"></a-box>
+  <!-- Items right shelf (mirrored) -->
+  <a-cylinder position="5.72 .66  -.5" radius=".075" height=".16" material="color:#f8e8f0;roughness:.4"></a-cylinder>
+  <a-cylinder position="5.72 .64  -.5" radius=".120" height=".02" material="color:#f0dce8;roughness:.4"></a-cylinder>
+  <a-cylinder position="5.72 .66 -1.1" radius=".075" height=".16" material="color:#fce4f0;roughness:.4"></a-cylinder>
+  <a-cylinder position="5.72 .64 -1.1" radius=".120" height=".02" material="color:#f4d4e4;roughness:.4"></a-cylinder>
+  <a-sphere   position="5.72 .72 -1.7" radius=".110" material="color:#d06880;roughness:.5;metalness:.1"></a-sphere>
+  <a-cylinder position="5.72 .64 -1.7" radius=".048" height=".10" material="color:#c05870;roughness:.5"></a-cylinder>
+  <a-cylinder position="5.72 .66 -2.3" radius=".070" height=".14" material="color:#e8c8d8;roughness:.4"></a-cylinder>
+  <a-sphere   position="5.72 1.30 -.5" radius=".120" material="color:#e06878;roughness:.5;metalness:.1"></a-sphere>
+  <a-cylinder position="5.72 1.23 -.5" radius=".046" height=".09" material="color:#d05868;roughness:.5"></a-cylinder>
+  <a-cylinder position="5.72 1.28 -1.1" radius=".075" height=".16" material="color:#faf8f8;roughness:.3"></a-cylinder>
+  <a-cylinder position="5.72 1.28 -1.7" radius=".075" height=".16" material="color:#f0d8e8;roughness:.3"></a-cylinder>
+  <a-cylinder position="5.72 1.28 -2.3" radius=".065" height=".14" material="color:#e8d0f0;roughness:.4"></a-cylinder>
+  <a-cylinder position="5.72 1.93 -.5"  radius=".085" height=".18" material="color:#d8c0e0;roughness:.4"></a-cylinder>
+  <a-sphere   position="5.72 1.96 -1.1" radius=".105" material="color:#c05070;roughness:.5"></a-sphere>
+  <a-cylinder position="5.72 1.90 -1.1" radius=".038" height=".08" material="color:#b04060;roughness:.5"></a-cylinder>
+  <a-cylinder position="5.72 1.93 -1.7" radius=".075" height=".16" material="color:#f8e8f0;roughness:.3"></a-cylinder>
+  <a-cylinder position="5.72 1.93 -2.3" radius=".075" height=".16" material="color:#f0d8f0;roughness:.3"></a-cylinder>
+  <a-sphere   position="5.72 2.58 -.6"  radius=".115" material="color:#e87888;roughness:.5;metalness:.1"></a-sphere>
+  <a-cylinder position="5.72 2.52 -.6"  radius=".044" height=".09" material="color:#d86878;roughness:.5"></a-cylinder>
+  <a-cylinder position="5.72 2.58 -1.2" radius=".072" height=".15" material="color:#faf0f8;roughness:.3"></a-cylinder>
+
+  <!-- ══════════════════════════════
+       BACK WALL — dark wood display shelf (like photo)
+  ══════════════════════════════ -->
+  <a-box position="0 1.85 -6.90" width="13" height="3.7" depth="0.45" mixin="mwood" shadow="cast:true"></a-box>
+  <a-box position="0 0.65 -6.68" width="12.8" height="0.05" depth="0.43" material="color:#3a2818;roughness:.8"></a-box>
+  <a-box position="0 1.30 -6.68" width="12.8" height="0.05" depth="0.43" material="color:#3a2818;roughness:.8"></a-box>
+  <a-box position="0 1.95 -6.68" width="12.8" height="0.05" depth="0.43" material="color:#3a2818;roughness:.8"></a-box>
+  <a-box position="0 2.60 -6.68" width="12.8" height="0.05" depth="0.43" material="color:#3a2818;roughness:.8"></a-box>
+  <a-box position="0 3.25 -6.68" width="12.8" height="0.05" depth="0.43" material="color:#3a2818;roughness:.8"></a-box>
+  <!-- Dividers -->
+  <a-box position="-4.3 1.85 -6.68" width="0.05" height="3.6" depth="0.42" material="color:#3a2818;roughness:.8"></a-box>
+  <a-box position=" 0.0 1.85 -6.68" width="0.05" height="3.6" depth="0.42" material="color:#3a2818;roughness:.8"></a-box>
+  <a-box position=" 4.3 1.85 -6.68" width="0.05" height="3.6" depth="0.42" material="color:#3a2818;roughness:.8"></a-box>
+
+  <!-- Tea tins / boxes on back shelves — colourful rows -->
+  <!-- Section left -->
+  <a-box position="-5.8 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#e04030;roughness:.6"></a-box>
+  <a-box position="-5.4 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#3870c0;roughness:.6"></a-box>
+  <a-box position="-5.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#50a038;roughness:.6"></a-box>
+  <a-box position="-4.6 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#c06020;roughness:.6"></a-box>
+  <a-box position="-5.8 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#8040a0;roughness:.6"></a-box>
+  <a-box position="-5.4 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#d04060;roughness:.6"></a-box>
+  <a-box position="-5.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#4090c8;roughness:.6"></a-box>
+  <a-box position="-4.6 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#d08820;roughness:.6"></a-box>
+  <!-- Section centre-left -->
+  <a-box position="-3.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#c04848;roughness:.6"></a-box>
+  <a-box position="-2.5 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#4868a8;roughness:.6"></a-box>
+  <a-box position="-2.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#58a830;roughness:.6"></a-box>
+  <a-box position="-1.5 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#d05878;roughness:.6"></a-box>
+  <a-box position="-1.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#50a058;roughness:.6"></a-box>
+  <a-box position="-3.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#a040c0;roughness:.6"></a-box>
+  <a-box position="-2.5 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#e09028;roughness:.6"></a-box>
+  <a-box position="-2.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#3870b8;roughness:.6"></a-box>
+  <a-box position="-1.5 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#c05060;roughness:.6"></a-box>
+  <a-box position="-1.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#489040;roughness:.6"></a-box>
+  <!-- Section centre-right -->
+  <a-box position=" 0.5 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#e08030;roughness:.6"></a-box>
+  <a-box position=" 1.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#9840b0;roughness:.6"></a-box>
+  <a-box position=" 1.5 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#3888c0;roughness:.6"></a-box>
+  <a-box position=" 2.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#d04848;roughness:.6"></a-box>
+  <a-box position=" 2.5 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#48a840;roughness:.6"></a-box>
+  <a-box position=" 0.5 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#c84060;roughness:.6"></a-box>
+  <a-box position=" 1.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#5090b0;roughness:.6"></a-box>
+  <a-box position=" 1.5 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#e09020;roughness:.6"></a-box>
+  <a-box position=" 2.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#8850b0;roughness:.6"></a-box>
+  <!-- Section right -->
+  <a-box position=" 4.6 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#e04838;roughness:.6"></a-box>
+  <a-box position=" 5.0 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#3878c8;roughness:.6"></a-box>
+  <a-box position=" 5.4 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#58a828;roughness:.6"></a-box>
+  <a-box position=" 5.8 .76 -6.65" width=".20" height=".18" depth=".13" material="color:#d05828;roughness:.6"></a-box>
+  <a-box position=" 4.6 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#a03888;roughness:.6"></a-box>
+  <a-box position=" 5.0 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#d09020;roughness:.6"></a-box>
+  <a-box position=" 5.4 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#3868b0;roughness:.6"></a-box>
+  <a-box position=" 5.8 1.41 -6.65" width=".20" height=".18" depth=".13" material="color:#c84050;roughness:.6"></a-box>
+
+  <!-- Wall clock -->
+  <a-cylinder position="0 2.55 -6.85" radius=".30" height=".05" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position="0 2.55 -6.83" radius=".26" height=".03" material="color:#f8f0e8;roughness:.4"></a-cylinder>
+  <a-cylinder position="0 2.55 -6.81" radius=".23" height=".02" material="color:#fff8f0;roughness:.3"></a-cylinder>
+  <a-box position="0 2.57 -6.80" width=".024" height=".17" depth=".010" rotation="0 0 25"  material="color:#2a1a10"></a-box>
+  <a-box position="0 2.57 -6.80" width=".017" height=".12" depth=".010" rotation="0 0 110" material="color:#3a2a20"></a-box>
+
+  <!-- Oval gold frames on back wall -->
+  <a-cylinder position="-2.2 2.55 -6.85" radius=".28" height=".04" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position="-2.2 2.55 -6.83" radius=".24" height=".025" material="color:#f0e0e8;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 2.2 2.55 -6.85" radius=".28" height=".04" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position=" 2.2 2.55 -6.83" radius=".24" height=".025" material="color:#f0e8e0;roughness:.6"></a-cylinder>
+
+  <!-- Side wall frames -->
+  <a-cylinder position="-6.40 2.0 -4.5" radius=".25" height=".04" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position="-6.40 2.0 -4.5" radius=".21" height=".025" material="color:#f0e4ec;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 6.40 2.0 -4.5" radius=".25" height=".04" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position=" 6.40 2.0 -4.5" radius=".21" height=".025" material="color:#f4e8f0;roughness:.6"></a-cylinder>
+
+  <!-- ══════════════════════════════
+       COUNTER / SERVING STATION
+  ══════════════════════════════ -->
+  <a-box position="0 0.94 -5.6" width="3.5" height="0.10" depth="1.0"
+         material="color:#f8f0f4;roughness:.45;metalness:.1"></a-box>
+  <a-box position="0 0.57 -5.6" width="3.5" height="0.74" depth="1.0"
+         material="color:#fdf4f8;roughness:.85"></a-box>
+  <a-box position="0 0.98 -5.6" width="3.52" height="0.04" depth="1.02" mixin="mgold"></a-box>
+  <!-- Counter flowers -->
+  <a-cylinder position=" 0.8 0.96 -5.15" radius=".06" height=".03" material="color:#f0d0e0;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 0.8 1.02 -5.15" radius=".018" height=".18" material="color:#4a6820;roughness:.8"></a-cylinder>
+  <a-sphere   position=" 0.8 1.16 -5.15" radius=".09" mixin="mrose1"></a-sphere>
+  <a-sphere   position=" 0.7 1.13 -5.1"  radius=".06" mixin="mrose2"></a-sphere>
+  <a-sphere   position=" 0.9 1.12 -5.18" radius=".05" mixin="mrose3"></a-sphere>
+  <a-cylinder position="-0.8 0.96 -5.15" radius=".06" height=".03" material="color:#f0d0e0;roughness:.6"></a-cylinder>
+  <a-cylinder position="-0.8 1.02 -5.15" radius=".018" height=".18" material="color:#4a6820;roughness:.8"></a-cylinder>
+  <a-sphere   position="-0.8 1.16 -5.15" radius=".09" mixin="mrose2"></a-sphere>
+  <a-sphere   position="-0.7 1.13 -5.1"  radius=".06" mixin="mrose1"></a-sphere>
+  <!-- Stack of tiered cake stands on counter -->
+  <a-cylinder position="0 1.00 -5.6" radius=".28" height=".025" material="color:#f8f0f8;roughness:.4"></a-cylinder>
+  <a-cylinder position="0 1.07 -5.6" radius=".03"  height=".10"  material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position="0 1.12 -5.6" radius=".22"  height=".020" material="color:#f8f0f8;roughness:.4"></a-cylinder>
+  <a-cylinder position="0 1.18 -5.6" radius=".025" height=".08"  material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cylinder position="0 1.22 -5.6" radius=".16"  height=".018" material="color:#f8f0f8;roughness:.4"></a-cylinder>
+  <!-- Tiny cakes on stand -->
+  <a-cylinder position="-.12 1.04 -5.5" radius=".05" height=".06" material="color:#f8d8e8;roughness:.7"></a-cylinder>
+  <a-sphere   position="-.12 1.08 -5.5" radius=".028" mixin="mrose1"></a-sphere>
+  <a-cylinder position=" .14 1.04 -5.7" radius=".05" height=".06" material="color:#fce0d0;roughness:.7"></a-cylinder>
+  <a-sphere   position=" .14 1.08 -5.7" radius=".028" mixin="mrose2"></a-sphere>
+  <a-cylinder position="-.14 1.04 -5.68" radius=".05" height=".06" material="color:#f8f0d8;roughness:.7"></a-cylinder>
+
+  <!-- ══════════════════════════════
+       3 TEA TABLES — round, floral cloth,
+       gold tulip pedestal, ornate white chairs
+  ══════════════════════════════ -->
+
+  <!-- ─── TABLE 1 (left, z = -0.5) ─── -->
+  <a-cylinder position="-3.0 .720 -.5" radius=".72" height=".042" material="color:#f8e0ec;roughness:.85"></a-cylinder>
+  <a-cylinder position="-3.0 .742 -.5" radius=".70" height=".022" material="color:#d8e8f5;opacity:.32;transparent:true;roughness:.04;metalness:.2"></a-cylinder>
+  <!-- Floral dots on cloth -->
+  <a-sphere position="-2.55 .740 -.22" radius=".052" mixin="mrose1" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position="-3.40 .740 -.78" radius=".048" mixin="mrose2" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position="-2.80 .740  .05" radius=".044" mixin="mrose3" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position="-3.20 .740 -.10" radius=".050" mixin="mrose1" material="opacity:.82;transparent:true"></a-sphere>
+  <!-- Pedestal -->
+  <a-cylinder position="-3.0 .485 -.5" radius=".055" height=".485" mixin="mgold"></a-cylinder>
+  <a-cylinder position="-3.0 .248 -.5" radius=".330" height=".042" mixin="mgold"></a-cylinder>
+  <!-- 4 CHAIRS around T1 (ornate oval back) -->
+  <!-- Front -->
+  <a-cylinder position="-3.0 .485  .58" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-3.0 .265  .58" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-3.0 .100  .58" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position="-3.0 .900  .76" width=".50" height=".64" depth=".07" rotation="-8 0 0" mixin="mchairback"></a-box>
+  <a-cylinder position="-3.0 .940  .76" radius=".225" height=".030" material="color:#f0e8f4;roughness:.8"></a-cylinder>
+  <!-- Back -->
+  <a-cylinder position="-3.0 .485 -1.58" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-3.0 .265 -1.58" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-3.0 .100 -1.58" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position="-3.0 .900 -1.40" width=".50" height=".64" depth=".07" rotation=" 8 0 0" mixin="mchairback"></a-box>
+  <a-cylinder position="-3.0 .940 -1.40" radius=".225" height=".030" material="color:#f0e8f4;roughness:.8"></a-cylinder>
+  <!-- Left -->
+  <a-cylinder position="-4.08 .485 -.5" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-4.08 .265 -.5" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-4.08 .100 -.5" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position="-4.26 .900 -.5" width=".07" height=".64" depth=".50" rotation="0  8 0" mixin="mchairback"></a-box>
+  <!-- Right -->
+  <a-cylinder position="-1.92 .485 -.5" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-1.92 .265 -.5" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-1.92 .100 -.5" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position="-1.74 .900 -.5" width=".07" height=".64" depth=".50" rotation="0 -8 0" mixin="mchairback"></a-box>
+
+  <!-- TABLE 1 ITEMS: MILO + MILK + 2 CUPS + spoons + teapot -->
+  <!-- MILO TIN -->
+  <a-cylinder position="-3.24 .820 -.50" radius=".068" height=".240" material="color:#1a5c1a;roughness:.44;metalness:.28"></a-cylinder>
+  <a-cylinder position="-3.24 .944 -.50" radius=".074" height=".036" material="color:#228B22;roughness:.34;metalness:.35"></a-cylinder>
+  <a-cylinder position="-3.24 .958 -.50" radius=".068" height=".013" material="color:#2aaa2a;roughness:.3"></a-cylinder>
+  <a-cylinder position="-3.24 .820 -.50" radius=".071" height=".088" material="color:#f5c800;roughness:.6;opacity:.88;transparent:true"></a-cylinder>
+  <a-cylinder position="-3.24 .607 -.50" radius=".073" height=".025" material="color:#228B22;roughness:.5;metalness:.3"></a-cylinder>
+  <!-- MILK TIN -->
+  <a-cylinder position="-2.82 .800 -.50" radius=".062" height=".200" material="color:#f4f4f4;roughness:.22;metalness:.62"></a-cylinder>
+  <a-cylinder position="-2.82 .904 -.50" radius=".066" height=".030" material="color:#cccccc;roughness:.20;metalness:.72"></a-cylinder>
+  <a-cylinder position="-2.82 .917 -.50" radius=".060" height=".012" material="color:#e8e8e8;roughness:.24;metalness:.52"></a-cylinder>
+  <a-cylinder position="-2.82 .800 -.50" radius=".064" height=".080" material="color:#44aadd;roughness:.5;opacity:.88;transparent:true"></a-cylinder>
+  <!-- Cup 1 (white floral) -->
+  <a-cylinder position="-3.22 .783 -.14" radius=".055" height=".115" material="color:#faf4f8;roughness:.34"></a-cylinder>
+  <a-cylinder position="-3.22 .843 -.14" radius=".058" height=".013" material="color:#f0e4ec;roughness:.44"></a-cylinder>
+  <a-cylinder position="-3.22 .725 -.14" radius=".095" height=".016" material="color:#faf4f8;roughness:.34"></a-cylinder>
+  <a-box      position="-3.155 .787 -.14" width=".026" height=".050" depth=".015" material="color:#f0e4ec;roughness:.44"></a-box>
+  <a-cylinder position="-3.22 .835 -.14" radius=".048" height=".007" material="color:#4a2808;roughness:.2"></a-cylinder>
+  <!-- Cup 2 (pink floral) -->
+  <a-cylinder position="-2.78 .783 -.14" radius=".055" height=".115" material="color:#fce8f0;roughness:.34"></a-cylinder>
+  <a-cylinder position="-2.78 .843 -.14" radius=".058" height=".013" material="color:#f0d0e0;roughness:.44"></a-cylinder>
+  <a-cylinder position="-2.78 .725 -.14" radius=".095" height=".016" material="color:#fce8f0;roughness:.34"></a-cylinder>
+  <a-box      position="-2.845 .787 -.14" width=".026" height=".050" depth=".015" material="color:#f0d0e0;roughness:.44"></a-box>
+  <a-cylinder position="-2.78 .835 -.14" radius=".048" height=".007" material="color:#c09060;roughness:.2"></a-cylinder>
+  <!-- Spoons -->
+  <a-box position="-3.11 .725 -.03" width=".10" height=".006" depth=".014" rotation="0 22 0" material="color:#c8b890;roughness:.3;metalness:.7"></a-box>
+  <a-box position="-2.68 .725 -.03" width=".10" height=".006" depth=".014" rotation="0 -18 0" material="color:#c8b890;roughness:.3;metalness:.7"></a-box>
+  <!-- Teapot (pink floral) -->
+  <a-sphere position="-3.0 .855 -.90" radius=".115" material="color:#f8e8f0;roughness:.45;metalness:.08"></a-sphere>
+  <a-cylinder position="-3.0 .977 -.90" radius=".038" height=".09" material="color:#f0d8e8;roughness:.45"></a-cylinder>
+  <a-sphere   position="-3.0 1.013 -.90" radius=".022" material="color:#e8c8d8;roughness:.4"></a-sphere>
+  <a-box      position="-2.895 .855 -.90" width=".08" height=".055" depth=".055" rotation="0 0 -25" material="color:#f0d8e8;roughness:.45"></a-box>
+  <a-sphere   position="-3.0 .885 -.80" radius=".040" mixin="mrose1"></a-sphere>
+
+  <!-- ─── TABLE 2 (right, z = -0.5) ─── -->
+  <a-cylinder position=" 3.0 .720 -.5" radius=".72" height=".042" material="color:#f8e4ee;roughness:.85"></a-cylinder>
+  <a-cylinder position=" 3.0 .742 -.5" radius=".70" height=".022" material="color:#d8e8f5;opacity:.32;transparent:true;roughness:.04;metalness:.2"></a-cylinder>
+  <a-sphere position=" 3.45 .740 -.22" radius=".050" mixin="mrose2" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position=" 2.60 .740 -.78" radius=".048" mixin="mrose1" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position=" 3.20 .740  .05" radius=".044" mixin="mrose3" material="opacity:.82;transparent:true"></a-sphere>
+  <a-cylinder position=" 3.0 .485 -.5" radius=".055" height=".485" mixin="mgold"></a-cylinder>
+  <a-cylinder position=" 3.0 .248 -.5" radius=".330" height=".042" mixin="mgold"></a-cylinder>
+  <!-- Chairs T2 -->
+  <a-cylinder position=" 3.0 .485  .58" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 3.0 .265  .58" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 3.0 .100  .58" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 3.0 .900  .76" width=".50" height=".64" depth=".07" rotation="-8 0 0" mixin="mchairback"></a-box>
+  <a-cylinder position=" 3.0 .940  .76" radius=".225" height=".030" material="color:#f0e8f4;roughness:.8"></a-cylinder>
+  <a-cylinder position=" 3.0 .485 -1.58" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 3.0 .265 -1.58" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 3.0 .100 -1.58" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 3.0 .900 -1.40" width=".50" height=".64" depth=".07" rotation=" 8 0 0" mixin="mchairback"></a-box>
+  <a-cylinder position=" 3.0 .940 -1.40" radius=".225" height=".030" material="color:#f0e8f4;roughness:.8"></a-cylinder>
+  <a-cylinder position=" 4.08 .485 -.5" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 4.08 .265 -.5" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 4.08 .100 -.5" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 4.26 .900 -.5" width=".07" height=".64" depth=".50" rotation="0 -8 0" mixin="mchairback"></a-box>
+  <a-cylinder position=" 1.92 .485 -.5" radius=".265" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 1.92 .265 -.5" radius=".190" height=".370" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 1.92 .100 -.5" radius=".220" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 1.74 .900 -.5" width=".07" height=".64" depth=".50" rotation="0  8 0" mixin="mchairback"></a-box>
+  <!-- T2 items -->
+  <a-cylinder position=" 2.76 .820 -.50" radius=".068" height=".240" material="color:#1a5c1a;roughness:.44;metalness:.28"></a-cylinder>
+  <a-cylinder position=" 2.76 .944 -.50" radius=".074" height=".036" material="color:#228B22;roughness:.34;metalness:.35"></a-cylinder>
+  <a-cylinder position=" 2.76 .958 -.50" radius=".068" height=".013" material="color:#2aaa2a;roughness:.3"></a-cylinder>
+  <a-cylinder position=" 2.76 .820 -.50" radius=".071" height=".088" material="color:#f5c800;roughness:.6;opacity:.88;transparent:true"></a-cylinder>
+  <a-cylinder position=" 3.18 .800 -.50" radius=".062" height=".200" material="color:#f4f4f4;roughness:.22;metalness:.62"></a-cylinder>
+  <a-cylinder position=" 3.18 .904 -.50" radius=".066" height=".030" material="color:#cccccc;roughness:.20;metalness:.72"></a-cylinder>
+  <a-cylinder position=" 3.18 .917 -.50" radius=".060" height=".012" material="color:#e8e8e8;roughness:.24;metalness:.52"></a-cylinder>
+  <a-cylinder position=" 3.18 .800 -.50" radius=".064" height=".080" material="color:#44aadd;roughness:.5;opacity:.88;transparent:true"></a-cylinder>
+  <a-cylinder position=" 2.78 .783 -.14" radius=".055" height=".115" material="color:#faf4f8;roughness:.34"></a-cylinder>
+  <a-cylinder position=" 2.78 .843 -.14" radius=".058" height=".013" material="color:#f0e4ec;roughness:.44"></a-cylinder>
+  <a-cylinder position=" 2.78 .725 -.14" radius=".095" height=".016" material="color:#faf4f8;roughness:.34"></a-cylinder>
+  <a-box      position=" 2.845 .787 -.14" width=".026" height=".050" depth=".015" material="color:#f0e4ec;roughness:.44"></a-box>
+  <a-cylinder position=" 2.78 .835 -.14" radius=".048" height=".007" material="color:#4a2808;roughness:.2"></a-cylinder>
+  <a-cylinder position=" 3.22 .783 -.14" radius=".055" height=".115" material="color:#fce8f0;roughness:.34"></a-cylinder>
+  <a-cylinder position=" 3.22 .843 -.14" radius=".058" height=".013" material="color:#f0d0e0;roughness:.44"></a-cylinder>
+  <a-cylinder position=" 3.22 .725 -.14" radius=".095" height=".016" material="color:#fce8f0;roughness:.34"></a-cylinder>
+  <a-box      position=" 3.155 .787 -.14" width=".026" height=".050" depth=".015" material="color:#f0d0e0;roughness:.44"></a-box>
+  <a-cylinder position=" 3.22 .835 -.14" radius=".048" height=".007" material="color:#c09060;roughness:.2"></a-cylinder>
+  <a-box position=" 2.89 .725 -.03" width=".10" height=".006" depth=".014" rotation="0 22 0"  material="color:#c8b890;roughness:.3;metalness:.7"></a-box>
+  <a-box position=" 3.32 .725 -.03" width=".10" height=".006" depth=".014" rotation="0 -18 0" material="color:#c8b890;roughness:.3;metalness:.7"></a-box>
+  <a-sphere position=" 3.0 .855 -.90" radius=".115" material="color:#fce0e8;roughness:.45;metalness:.08"></a-sphere>
+  <a-cylinder position=" 3.0 .977 -.90" radius=".038" height=".09" material="color:#f4c8d8;roughness:.45"></a-cylinder>
+  <a-sphere   position=" 3.0 1.013 -.90" radius=".022" material="color:#e8b8c8;roughness:.4"></a-sphere>
+  <a-box      position=" 3.105 .855 -.90" width=".08" height=".055" depth=".055" rotation="0 0 -25" material="color:#f4c8d8;roughness:.45"></a-box>
+  <a-sphere   position=" 3.0 .888 -.80" radius=".040" mixin="mrose2"></a-sphere>
+
+  <!-- ─── TABLE 3 (centre, larger) ─── -->
+  <a-cylinder position="0 .720 -3.2" radius=".80" height=".042" material="color:#fce8f4;roughness:.85"></a-cylinder>
+  <a-cylinder position="0 .742 -3.2" radius=".78" height=".022" material="color:#d8e8f5;opacity:.32;transparent:true;roughness:.04;metalness:.2"></a-cylinder>
+  <a-sphere position=" .45 .740 -2.85" radius=".058" mixin="mrose1" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position="-.45 .740 -3.55" radius=".052" mixin="mrose2" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position=" .10 .740 -2.50" radius=".048" mixin="mrose3" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position=" .50 .740 -3.60" radius=".056" mixin="mrose1" material="opacity:.82;transparent:true"></a-sphere>
+  <a-sphere position="-.30 .740 -2.80" radius=".044" mixin="mrose2" material="opacity:.82;transparent:true"></a-sphere>
+  <a-cylinder position="0 .485 -3.2" radius=".060" height=".485" mixin="mgold"></a-cylinder>
+  <a-cylinder position="0 .248 -3.2" radius=".360" height=".042" mixin="mgold"></a-cylinder>
+  <!-- 4 chairs T3 -->
+  <a-cylinder position=" 0   .485 -2.12" radius=".275" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 0   .265 -2.12" radius=".200" height=".380" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 0   .100 -2.12" radius=".230" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 0   .920 -1.90" width=".54" height=".66" depth=".07" rotation="-8 0 0" mixin="mchairback"></a-box>
+  <a-cylinder position=" 0   .955 -1.90" radius=".238" height=".030" material="color:#f0e8f4;roughness:.8"></a-cylinder>
+
+  <a-cylinder position=" 0   .485 -4.28" radius=".275" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 0   .265 -4.28" radius=".200" height=".380" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 0   .100 -4.28" radius=".230" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 0   .920 -4.50" width=".54" height=".66" depth=".07" rotation=" 8 0 0" mixin="mchairback"></a-box>
+  <a-cylinder position=" 0   .955 -4.50" radius=".238" height=".030" material="color:#f0e8f4;roughness:.8"></a-cylinder>
+
+  <a-cylinder position="-1.12 .485 -3.2" radius=".275" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-1.12 .265 -3.2" radius=".200" height=".380" mixin="mchairback"></a-cylinder>
+  <a-cylinder position="-1.12 .100 -3.2" radius=".230" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position="-1.34 .920 -3.2" width=".07" height=".66" depth=".54" rotation="0  8 0" mixin="mchairback"></a-box>
+
+  <a-cylinder position=" 1.12 .485 -3.2" radius=".275" height=".07" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 1.12 .265 -3.2" radius=".200" height=".380" mixin="mchairback"></a-cylinder>
+  <a-cylinder position=" 1.12 .100 -3.2" radius=".230" height=".040" mixin="mchairback"></a-cylinder>
+  <a-box      position=" 1.34 .920 -3.2" width=".07" height=".66" depth=".54" rotation="0 -8 0" mixin="mchairback"></a-box>
+
+  <!-- T3 items: MILO + MILK + 2 CUPS + teapot + rose centrepiece -->
+  <a-cylinder position="-.24 .822 -3.2" radius=".072" height=".252" material="color:#1a5c1a;roughness:.44;metalness:.28"></a-cylinder>
+  <a-cylinder position="-.24 .950 -3.2" radius=".078" height=".038" material="color:#228B22;roughness:.34;metalness:.35"></a-cylinder>
+  <a-cylinder position="-.24 .965 -3.2" radius=".072" height=".014" material="color:#2aaa2a;roughness:.3"></a-cylinder>
+  <a-cylinder position="-.24 .822 -3.2" radius=".075" height=".094" material="color:#f5c800;roughness:.6;opacity:.88;transparent:true"></a-cylinder>
+  <a-cylinder position="-.24 .609 -3.2" radius=".077" height=".027" material="color:#228B22;roughness:.5;metalness:.3"></a-cylinder>
+
+  <a-cylinder position=" .22 .802 -3.2" radius=".066" height=".212" material="color:#f4f4f4;roughness:.22;metalness:.62"></a-cylinder>
+  <a-cylinder position=" .22 .912 -3.2" radius=".070" height=".032" material="color:#cccccc;roughness:.20;metalness:.72"></a-cylinder>
+  <a-cylinder position=" .22 .926 -3.2" radius=".064" height=".013" material="color:#e8e8e8;roughness:.24;metalness:.52"></a-cylinder>
+  <a-cylinder position=" .22 .802 -3.2" radius=".068" height=".086" material="color:#44aadd;roughness:.5;opacity:.88;transparent:true"></a-cylinder>
+
+  <a-cylinder position="-.32 .783 -2.80" radius=".055" height=".115" material="color:#faf4f8;roughness:.34"></a-cylinder>
+  <a-cylinder position="-.32 .843 -2.80" radius=".058" height=".013" material="color:#f0e4ec;roughness:.44"></a-cylinder>
+  <a-cylinder position="-.32 .725 -2.80" radius=".095" height=".016" material="color:#faf4f8;roughness:.34"></a-cylinder>
+  <a-box      position="-.255 .787 -2.80" width=".026" height=".050" depth=".015" material="color:#f0e4ec;roughness:.44"></a-box>
+  <a-cylinder position="-.32 .835 -2.80" radius=".048" height=".007" material="color:#4a2808;roughness:.2"></a-cylinder>
+
+  <a-cylinder position=" .28 .783 -2.80" radius=".055" height=".115" material="color:#fce8f0;roughness:.34"></a-cylinder>
+  <a-cylinder position=" .28 .843 -2.80" radius=".058" height=".013" material="color:#f0d0e0;roughness:.44"></a-cylinder>
+  <a-cylinder position=" .28 .725 -2.80" radius=".095" height=".016" material="color:#fce8f0;roughness:.34"></a-cylinder>
+  <a-box      position=" .345 .787 -2.80" width=".026" height=".050" depth=".015" material="color:#f0d0e0;roughness:.44"></a-box>
+  <a-cylinder position=" .28 .835 -2.80" radius=".048" height=".007" material="color:#c09060;roughness:.2"></a-cylinder>
+
+  <a-box position="-.21 .725 -2.68" width=".10" height=".006" depth=".014" rotation="0 20 0"  material="color:#c8b890;roughness:.3;metalness:.7"></a-box>
+  <a-box position=" .38 .725 -2.68" width=".10" height=".006" depth=".014" rotation="0 -20 0" material="color:#c8b890;roughness:.3;metalness:.7"></a-box>
+
+  <!-- Teapot T3 -->
+  <a-sphere position="0 .862 -3.62" radius=".120" material="color:#fce4f0;roughness:.45;metalness:.08"></a-sphere>
+  <a-cylinder position="0 .992 -3.62" radius=".040" height=".10" material="color:#f4cce0;roughness:.45"></a-cylinder>
+  <a-sphere   position="0 1.030 -3.62" radius=".024" material="color:#e8b4cc;roughness:.4"></a-sphere>
+  <a-box      position=".125 .862 -3.62" width=".09" height=".060" depth=".060" rotation="0 0 -25" material="color:#f4cce0;roughness:.45"></a-box>
+  <a-sphere   position="0 .895 -3.52" radius=".038" mixin="mrose3"></a-sphere>
+
+  <!-- Rose centrepiece T3 -->
+  <a-cylinder position="0 .748 -3.2" radius=".070" height=".038" material="color:#f0d8e8;roughness:.6"></a-cylinder>
+  <a-cylinder position="0 .838 -3.2" radius=".018" height=".200" material="color:#4a6820;roughness:.8"></a-cylinder>
+  <a-sphere   position="0 1.005 -3.2" radius=".105" mixin="mrose1"></a-sphere>
+  <a-sphere   position=".085 .982 -3.12" radius=".072" mixin="mrose2"></a-sphere>
+  <a-sphere   position="-.085 .975 -3.28" radius=".062" mixin="mrose3"></a-sphere>
+  <a-box      position=" .12 .935 -3.1" width=".22" height=".055" depth=".10" rotation="0 35 -20" mixin="mleaf"></a-box>
+  <a-box      position="-.12 .925 -3.3" width=".20" height=".055" depth=".10" rotation="0 -28 18" mixin="mleaf"></a-box>
+
+  <!-- ══════════════════════════════
+       SMALL TABLE lamp (side corner)
+  ══════════════════════════════ -->
+  <a-cylinder position="-5.8 .65 -6.5" radius=".06" height=".55" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cone     position="-5.8 1.08 -6.5" radius-bottom=".22" radius-top=".01" height=".35" material="color:#f8e8f0;roughness:.7;opacity:.88;transparent:true"></a-cone>
+  <a-cylinder position="-5.8 .92 -6.5" radius=".21" height=".03" material="color:#e8d0d8;roughness:.6"></a-cylinder>
+  <a-cylinder position=" 5.8 .65 -6.5" radius=".06" height=".55" material="color:#c8a030;roughness:.3;metalness:.7"></a-cylinder>
+  <a-cone     position=" 5.8 1.08 -6.5" radius-bottom=".22" radius-top=".01" height=".35" material="color:#f8e8f0;roughness:.7;opacity:.88;transparent:true"></a-cone>
+  <a-cylinder position=" 5.8 .92 -6.5" radius=".21" height=".03" material="color:#e8d0d8;roughness:.6"></a-cylinder>
+
+  <!-- ══════════════════════════════
+       CAMERA RIG
+  ══════════════════════════════ -->
+  <a-entity id="rig" position="0 1.65 4.5">
+    <a-camera id="cam" look-controls wasd-controls fov="70"></a-camera>
+  </a-entity>
+
+</a-scene>
+
+<script>
+  var isEvening = false;
+  var tourTimer = null;
+
+  function moveCam(x,y,z,rx,ry) {
+    document.getElementById('rig').setAttribute('animation__pos',{
+      property:'position', to:x+' '+y+' '+z, dur:1600, easing:'easeInOutQuad'
+    });
+    document.getElementById('cam').setAttribute('animation__rot',{
+      property:'rotation', to:rx+' '+ry+' 0', dur:1600, easing:'easeInOutQuad'
+    });
+  }
+
+  function goEntrance()  { moveCam( 0,   1.65,  4.0,   0,  180); }
+  function goRoom()      { moveCam( 0,   1.65,  1.5,  -5,  180); }
+  function goTable1()    { moveCam(-3.0, 1.45, -1.8, -22,  180); }
+  function goTable2()    { moveCam( 3.0, 1.45, -1.8, -22,  180); }
+  function goTable3()    { moveCam( 0,   1.45, -4.8, -22,  180); }
+  function goShelves()   { moveCam(-5.5, 1.60, -1.8,   0,   90); }
+  function goAerial()    { moveCam( 0,   3.80, -2.0, -88,  180); }
+  function goCounter()   { moveCam( 0,   1.55, -4.2,  -8,  180); }
+
+  var stops = [goEntrance, goRoom, goTable1, goTable3, goTable2, goCounter, goShelves, goAerial];
+  var stopIdx = 0;
+  function startTour() {
+    stopTour(); stopIdx = 0; stops[0]();
+    tourTimer = setInterval(function(){
+      stopIdx = (stopIdx+1) % stops.length;
+      stops[stopIdx]();
+    }, 3500);
+    document.getElementById('btn-tour').classList.add('on');
+  }
+  function stopTour() {
+    if(tourTimer){ clearInterval(tourTimer); tourTimer=null; }
+    document.getElementById('btn-tour').classList.remove('on');
+  }
+  function toggleTour() { tourTimer ? stopTour() : startTour(); }
+
+  function toggleEvening() {
+    var amb  = document.getElementById('amb');
+    var fill = document.getElementById('fill');
+    var ch1  = document.getElementById('ch1');
+    var ch2  = document.getElementById('ch2');
+    var ch3  = document.getElementById('ch3');
+    var shelf= document.getElementById('shelf');
+    var win  = document.getElementById('win');
+    if (!isEvening) {
+      amb.setAttribute('color','#3a1020');  amb.setAttribute('intensity',0.18);
+      fill.setAttribute('intensity',0.10);
+      ch1.setAttribute('intensity',1.8);
+      ch2.setAttribute('intensity',1.3);
+      ch3.setAttribute('intensity',1.3);
+      shelf.setAttribute('intensity',1.1);
+      win.setAttribute('intensity',0.0);
+      isEvening = true;
+    } else {
+      amb.setAttribute('color','#ffe8ee');  amb.setAttribute('intensity',0.72);
+      fill.setAttribute('intensity',0.55);
+      ch1.setAttribute('intensity',0.90);
+      ch2.setAttribute('intensity',0.65);
+      ch3.setAttribute('intensity',0.65);
+      shelf.setAttribute('intensity',0.50);
+      win.setAttribute('intensity',0.40);
+      isEvening = false;
+    }
+  }
+</script>
+</body>
+</html>
